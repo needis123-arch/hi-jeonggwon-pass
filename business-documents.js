@@ -19,7 +19,7 @@
  function status(text){if(el('docStatus'))el('docStatus').textContent=text;}
  function busy(c,value){
   if(!current(c))return;c.busy=value;
-  root.querySelectorAll('[data-doc-action],#docUpload,#docFiles,#docKind,#docPassword,#docConfirm,#docLock,#docDriveConnect').forEach(x=>x.disabled=value);
+  root.querySelectorAll('[data-doc-action],#docOpen,#docUpload,#docFiles,#docKind,#docPassword,#docConfirm,#docLock,#docDriveConnect').forEach(x=>x.disabled=value);
  }
  async function authenticated(){
   const {data,error}=await sb.auth.getSession();
@@ -40,13 +40,13 @@
   root=document.createElement('div');root.className='doc-overlay';root.hidden=true;
   root.innerHTML=`<section class="doc-dialog" role="dialog" aria-modal="true" aria-labelledby="docTitle"><div class="doc-head"><div><h2 id="docTitle">고객 서류</h2><div id="docCustomer" class="doc-sub"></div></div><button class="btn" id="docClose" aria-label="서류 닫기">닫기</button></div>
    <div id="docOwnerNote" class="doc-note"><b>저장 위치: 본인 구글드라이브 · 암호화 서류 폴더</b><div class="doc-buttons"><button class="btn" id="docDriveConnect">구글드라이브 연결</button><a class="btn" href="business-documents-connect.html">현재 화면에서 구글 연결</a><span id="docDriveStatus" class="doc-sub"></span></div>SSD에서 이 고객의 폴더를 열고 사진을 여러 장 선택하세요. 선택한 사진을 암호화해 드라이브에 저장하며 SSD 원본은 유지됩니다.<br><b>서류 비밀번호는 로그인 비밀번호와 별도입니다.</b> 잊으면 복구할 수 없으니 SSD 원본을 보관하세요. 비밀번호 확인 후 5분 동안 다른 서류도 바로 볼 수 있습니다. 다른 앱·탭으로 전환하면 잠깁니다. 내려받은 사진·인쇄본은 자동 잠금 대상이 아닙니다.<br><a href="business-documents-privacy.html" target="_blank" rel="noopener">구글드라이브 데이터 처리 안내</a></div>
-   <div id="docStaffNote" class="doc-note" hidden>고객 서류를 열람·인쇄·내려받기 할 수 있습니다. 서류 비밀번호 확인 후 5분 동안 다른 고객 서류도 열 수 있습니다. 다른 앱·탭으로 전환하면 잠깁니다.</div><div class="doc-layout"><div class="doc-controls"><label for="docPassword">서류 비밀번호 (숫자 4자리)</label><input id="docPassword" type="password" inputmode="numeric" autocomplete="off" placeholder="숫자 4자리"><small class="doc-sub">이전에 저장한 서류는 당시 비밀번호로 열어 주세요.</small>
+   <div id="docStaffNote" class="doc-note" hidden>고객 서류를 열람·인쇄·내려받기 할 수 있습니다. 서류 비밀번호 확인 후 5분 동안 다른 고객 서류도 열 수 있습니다. 다른 앱·탭으로 전환하면 잠깁니다.</div><div class="doc-layout"><div class="doc-controls"><label for="docPassword">서류 비밀번호 (숫자 4자리)</label><div style="display:flex;gap:6px"><input id="docPassword" type="password" inputmode="numeric" enterkeyhint="go" autocomplete="off" placeholder="숫자 4자리"><button class="btn primary" id="docOpen" type="button" style="white-space:nowrap" hidden>서류 열기</button></div><small class="doc-sub">이전에 저장한 서류는 당시 비밀번호로 열어 주세요.</small>
    <div id="docOwnerControls"><div id="docNewPassword"><label for="docConfirm">새 서류 저장 시 비밀번호 확인</label><input id="docConfirm" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="같은 숫자 4자리를 다시 입력"></div>
    <label for="docKind">추가할 서류 구분</label><select id="docKind"><option>가입 서류</option><option>신분증 사본</option><option>기타 서류</option></select>
    <label for="docFiles">사진 선택 (여러 장 가능)</label><input id="docFiles" type="file" multiple accept="image/jpeg,image/png,image/webp"><small class="doc-sub">JPG · PNG · WEBP / 파일당 20MB · 한 번에 100장, 합계 1GB</small><small class="doc-sub" id="docSelectionSummary" role="status" style="display:block;margin-top:4px"></small>
    <div class="doc-buttons"><button class="btn primary" id="docUpload">암호화해서 저장</button></div></div><div class="doc-buttons"><button class="btn" id="docLock">다시 잠그기</button></div><div id="docStatus" class="doc-status" role="status" aria-live="polite"></div><div id="docList" class="doc-list"></div></div>
    <div><div id="docViewTitle" class="doc-preview-title"></div><div id="docPreview" class="doc-preview"></div></div></div></section>`;
-  document.body.append(root);el('docClose').onclick=close;el('docLock').onclick=()=>{jkDocumentViewer.session.lock();status('서류를 잠갔습니다.');};el('docUpload').onclick=upload;
+  document.body.append(root);el('docClose').onclick=close;el('docOpen').onclick=()=>viewer.open();el('docLock').onclick=()=>{jkDocumentViewer.session.lock();status('서류를 잠갔습니다.');};el('docUpload').onclick=upload;
   el('docFiles').onchange=selectionSummary;
   viewer=jkDocumentViewer.mount({preview:el('docPreview'),title:el('docViewTitle'),input:el('docPassword'),message:status,isActive:()=>Boolean(ctx?.ready),onBusy:value=>{if(ctx)busy(ctx,value);},authorize:async()=>{
    await authenticated();const {data,error}=await sb.rpc('jk_document_access_state');
@@ -69,7 +69,7 @@
   if(!current(c))return;
   el('docList').innerHTML=c.rows.map((r,i)=>`<div class="doc-file"><b>${safe(r.doc_kind)} ${i+1}</b><small>${safe(new Date(r.created_at).toLocaleString('ko-KR'))} · ${(r.byte_size/1024/1024).toFixed(1)}MB</small><div class="doc-buttons"><button class="btn" data-doc-action="view" data-id="${safe(r.id)}">보기</button>${readOnly()?'':`<button class="btn danger" data-doc-action="remove" data-id="${safe(r.id)}">삭제</button>`}</div></div>`).join('')||'<div class="doc-sub">연결된 서류가 없습니다. 이 고객의 사진을 선택해 추가하세요.</div>';
   viewer.setRows(c.rows,c.ledger.customer_name_snapshot+'_'+c.ledger.activation_date);
-  el('docNewPassword').hidden=c.rows.length>0;
+  el('docNewPassword').hidden=c.rows.length>0;el('docOpen').hidden=!c.rows.length;
   if(c.rows.length)el('docPassword').removeAttribute('maxlength');else el('docPassword').maxLength=4;
  }
  async function refresh(c){
@@ -83,16 +83,23 @@
   if(!crypto?.subtle){toast('서류 기능은 최신 브라우저의 보안 연결에서 이용해 주세요.');return;}
   lastFocus=document.activeElement;const c=ctx={ledger,rows:[],token:++serial,busy:false,ready:false};root.hidden=false;document.body.classList.add('doc-open');const app=document.querySelector('.app');if(app)app.inert=true;
   el('docCustomer').textContent=[ledger.customer_name_snapshot,formatPhone(ledger.customer_phone_snapshot),ledger.activation_date,ledger.vendor].filter(Boolean).join(' · ');
-  el('docList').textContent='목록을 불러오는 중...';lock();status('');busy(c,true);el('docClose').focus();
+  el('docList').textContent='목록을 불러오는 중...';el('docOpen').hidden=true;lock();status('');busy(c,true);el('docClose').focus();
   try{await jkDocumentViewer.limit(async()=>{await authenticated();await refresh(c);});if(current(c))c.ready=true;}catch(e){if(current(c))status(e.message);}finally{busy(c,false);if(current(c)&&c.ready)el('docPassword').focus();}
  }
  async function download(row,signal){
   if(readOnly()){
    let {data,error}=await sb.auth.getSession();if(error||!data?.session?.access_token)throw new Error('다시 로그인하세요.');
    for(let attempt=0;attempt<2;attempt++){
-    const response=await fetch(SUPABASE_URL+'/functions/v1/jk-document-access',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({action:'download',document_id:row.id}),cache:'no-store',signal});
+    let response;try{response=await fetch(SUPABASE_URL+'/functions/v1/jk-document-access',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({action:'download',document_id:row.id}),cache:'no-store',signal});}
+    catch(e){if(signal?.aborted)throw e;throw new Error('서류 서버에 연결하지 못했습니다. 인터넷 연결을 확인하세요. (오류 연결)');}
     if(response.status===401&&attempt===0){const refreshed=await sb.auth.refreshSession();if(!refreshed.error&&refreshed.data?.session?.access_token){data=refreshed.data;continue;}}
-    if(!response.ok){if(response.status===401||response.status===403){jkDocumentViewer.session.lock();close();sessionChanged();}throw new Error('서류를 불러오지 못했습니다. 로그인·승인 상태를 확인하세요.');}
+    if(!response.ok){
+     // Show the server's fixed Korean reason and HTTP status only; never file or customer data.
+     let reason='';try{reason=String((await response.json()).error||'').slice(0,150);}catch{}
+     const text=(reason||'서류를 불러오지 못했습니다. 잠시 후 다시 시도하세요.')+` (오류 ${response.status})`;
+     if(response.status===401||response.status===403){jkDocumentViewer.session.lock();close();alert(text);sessionChanged();}
+     throw new Error(text);
+    }
     return await response.blob();
    }
   }

@@ -119,7 +119,10 @@
  window.jkStaffAccess=Object.freeze({gate,loadLedger,google,operations,loadConsultations,selectConsultation,renderConsultDetail,loadReminders,get readOnly(){return !owner;},get documentReadOnly(){return !documentOwner;},get approved(){return approved;}});
  document.addEventListener('DOMContentLoaded',()=>{
   init();el('staffGoogleLogin').onclick=google;
-  sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){generation++;owner=false;clear();document.body.dataset.access='locked';location.reload();return;}if(event==='SIGNED_IN')setTimeout(()=>sessionChanged(),0);});
+  sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){generation++;owner=false;clear();document.body.dataset.access='locked';location.reload();return;}if(event==='SIGNED_IN'){
+   // Supabase repeats SIGNED_IN for the same session; do not close documents mid-PIN. Approval is still rechecked by the poll, authorize() and the server.
+   const user=session?.user?.id||session?.user?.email||'';if(user&&user===lastUser&&(approved||owner)&&document.body.classList.contains('doc-open'))return;
+   setTimeout(()=>sessionChanged(),0);}});
   // Revocation also clears cached ledger rows and opened photos, without resetting filters on every poll.
   setInterval(async()=>{if(document.hidden||(owner&&!manager)||!approved)return;const n=generation;try{const r=await sb.rpc('jk_document_access_state');if(n!==generation)return;if(r.error||r.data?.status!=='approved'||(manager&&!r.data?.owner))await sessionChanged();}catch{if(n===generation)await sessionChanged();}},30000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&approved)sessionChanged();});

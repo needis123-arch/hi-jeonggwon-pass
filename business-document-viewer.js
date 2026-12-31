@@ -85,7 +85,7 @@
   input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();run('view',rows);}});
   window.addEventListener('jk-document-viewer-lock',()=>{clear();message('5분 열람이 종료됐거나 잠겼습니다. 비밀번호를 다시 입력하세요.');});
   setInterval(()=>{if(!document.hidden)buttons();},1000);
-  buttons();return Object.freeze({show:row=>run('view',[row]),clear,setRows:(value,name)=>{clear();rows=value;label=name;buttons();}});
+  buttons();return Object.freeze({show:row=>run('view',[row]),open:()=>run('view',rows),clear,setRows:(value,name)=>{clear();rows=value;label=name;buttons();}});
  }
  window.jkDocumentViewer=Object.freeze({session,mount,limit});
 })();

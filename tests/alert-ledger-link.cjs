@@ -1,10 +1,10 @@
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),{chromium}=require('playwright'),ownerAccess=require('./helpers/owner-access.cjs'),repo=path.join(__dirname,'..');
 const id=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
-// 25 synthetic September rows put the target on page 3; the alert itself is due months later.
+// Ledger rows are from September while the screen shows January, so the preview must fetch its own row.
 const rows=Array.from({length:25},(_,i)=>({id:id(i),activation_date:'2026-09-20',customer_name_snapshot:'합성고객'+i,customer_phone_snapshot:'01000000000',deal_type:'휴대폰',vendor:'합성거래처',final_margin:1000}));
 const alerts=[{ledger_id:id(22),alert_type:'INSURANCE_CANCEL',severity:'critical',title:'<img src=x>합성고객22님 보험 해지 가능일 2일 지남',customer_name:'합성고객22',detail:'확인하세요.',due_date:'2026-12-31',days_remaining:-2},{ledger_id:id(99),alert_type:'PLAN_CHANGE',severity:'critical',title:'삭제된 장부',customer_name:'없음',detail:'확인',due_date:'2027-01-01',days_remaining:-1},{ledger_id:null,alert_type:'PAYBACK_MONTHEND',severity:'info',title:'월말 페이백',detail:'확인',due_date:'2027-01-31',days_remaining:29,amount:500000}];
-const stub=`window.__rows=${JSON.stringify(rows)};window.__alerts=${JSON.stringify(alerts)};window.__rpc=[];
-const from=t=>{const f=[];let one=false;const q=new Proxy({}, {get:(_,k)=>k==='then'?resolve=>{let d=(t==='jk_sales_ledger'?__rows:['jk_v_dashboard_alerts','jk_v_alert_center'].includes(t)?__alerts:[]).filter(r=>f.every(x=>x(r)));resolve({data:one?d[0]||null:d,error:null})}:(...a)=>{if(k==='maybeSingle')one=true;if(k==='eq')f.push(r=>r[a[0]]===a[1]);if(k==='gte')f.push(r=>r[a[0]]>=a[1]);if(k==='lt')f.push(r=>r[a[0]]<a[1]);return q}});return q};
+const stub=`window.__rows=${JSON.stringify(rows)};window.__alerts=${JSON.stringify(alerts)};window.__rpc=[];window.__writes=[];
+const from=t=>{const f=[];let one=false,op='',payload,target;const q=new Proxy({}, {get:(_,k)=>k==='then'?resolve=>{if(op)__writes.push({table:t,op,payload,id:target});if(t==='jk_customers')return resolve({data:{id:'customer-synthetic'},error:null});let d=(t==='jk_sales_ledger'?__rows:['jk_v_dashboard_alerts','jk_v_alert_center'].includes(t)?__alerts:[]).filter(r=>f.every(x=>x(r)));resolve({data:one?d[0]||null:d,error:null})}:(...a)=>{if(['insert','update','upsert','delete'].includes(k)){op=k;payload=a[0]}if(k==='eq'&&a[0]==='id')target=a[1];if(k==='maybeSingle'||k==='single')one=true;if(k==='eq')f.push(r=>r[a[0]]===a[1]);if(k==='gte')f.push(r=>r[a[0]]>=a[1]);if(k==='lt')f.push(r=>r[a[0]]<a[1]);return q}});return q};
 window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>{}},from,rpc:async n=>{__rpc.push(n);return {data:null,error:null}}})};`;
 (async()=>{const browser=await chromium.launch({headless:true,channel:'msedge'});try{
  for(const width of [1400,390]){
@@ -14,15 +14,21 @@ window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:nu
   const item=page.locator('#opsAlertList .alert-item');assert.equal(await item.count(),3);assert.equal(await page.locator('#opsAlertList img').count(),0);assert.equal(await page.locator('#opsAlertList [data-alert-ledger]').count(),2);
   // Completing an alert must not navigate.
   await item.first().getByRole('button',{name:'처리완료'}).click();assert(await page.locator('#page-dashboard').isVisible());
-  // A missing ledger stays put.
-  await item.nth(1).locator('.alert-open').click();await page.waitForFunction(()=>/찾지 못했습니다/.test($('toast').textContent));assert(await page.locator('#page-dashboard').isVisible());
-  const check=async()=>{await page.locator('.ledger-target:visible').waitFor();assert.match(await page.locator('.ledger-target:visible').innerText(),/합성고객22/);assert.equal(await page.locator('#ledgerMonth').inputValue(),'2026-09');assert.match(await page.locator('#ledgerPageText').textContent(),/^3 \/ 3/);assert(await page.locator(width>900?'#ledger-detail-'+id(22):'.ledger-target:visible .ledger-detail-grid').isVisible());assert(await page.evaluate(()=>{const r=[...document.querySelectorAll('.ledger-target')].find(x=>x.offsetParent).getBoundingClientRect();return r.top>=100&&r.top<innerHeight-200}));assert(!(await page.locator('#modalBg').isVisible()))};
-  await page.evaluate(()=>{$('ledgerSearch').value='다른검색'});await item.first().locator('.alert-detail').click();await check();
-  if(process.env.TEST_OUTPUT_DIR)await page.screenshot({path:path.join(process.env.TEST_OUTPUT_DIR,'alert-ledger-'+width+'.png')});
-  await page.evaluate(()=>history.back());await page.locator('#page-dashboard').waitFor();
-  if(process.env.TEST_OUTPUT_DIR){await page.locator('#opsAlertList').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(process.env.TEST_OUTPUT_DIR,'alert-list-'+width+'.png')})}
-  await page.evaluate(()=>go('alerts'));await page.locator('#alertCenterBody .alert-open').first().click();await check();
+  const box=page.locator('#ledgerPreview'),month=await page.locator('#ledgerMonth').inputValue();
+  await item.nth(1).locator('.alert-open').click();await box.getByText('연결된 장부를 찾지 못했습니다.').waitFor();assert(!(await page.locator('#ledgerPreviewEdit').isVisible()));await page.keyboard.press('Escape');assert(!(await box.isVisible()));
+  const opened=async()=>{await box.getByText('합성고객22 · 장부').waitFor();assert.match(await box.innerText(),/010-0000-0000/);assert(await box.locator('.ledger-detail-grid').isVisible());assert(await page.locator('#ledgerPreviewEdit').isVisible());assert(await page.evaluate(()=>{const r=$('ledgerPreview').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight}))};
+  // The preview opens over the current screen and leaves page, month and filters alone.
+  await item.first().locator('.alert-detail').click();await opened();assert(await page.locator('#page-dashboard').isVisible());assert.equal(await page.locator('#ledgerMonth').inputValue(),month);
+  if(process.env.TEST_OUTPUT_DIR)await page.screenshot({path:path.join(process.env.TEST_OUTPUT_DIR,'alert-preview-'+width+'.png')});
+  await page.mouse.click(3,3);assert(!(await box.isVisible()));assert(await page.locator('#page-dashboard').isVisible());
+  // Edit opens the normal form in place.
+  await item.first().locator('.alert-open').click();await opened();await page.locator('#ledgerPreviewEdit').click();assert(!(await box.isVisible()));await page.waitForFunction(()=>$('fName')?.value==='합성고객22');assert(await page.locator('#modalBg').isVisible());assert(await page.locator('#page-dashboard').isVisible());assert.equal(await page.locator('#fDate').inputValue(),'2026-09-20');await page.locator('#fMemo').fill('합성 메모');await page.locator('#modalSave').click();await page.waitForFunction(()=>!$('modalBg').classList.contains('show'));const saved=await page.evaluate(()=>__writes.filter(w=>w.table==='jk_sales_ledger'));assert.equal(saved.length,1);assert.equal(saved[0].op,'update');assert.equal(saved[0].id,id(22));assert.equal(saved[0].payload.memo,'합성 메모');assert.equal(saved[0].payload.customer_name_snapshot,'합성고객22');assert(await page.locator('#page-dashboard').isVisible());await page.evaluate(()=>{__writes=[]});
+  // Documents open for a ledger outside the loaded month.
+  await item.first().locator('.alert-open').click();await opened();await page.locator('#ledgerPreviewDocs').click();assert(!(await box.isVisible()));await page.waitForFunction(()=>/합성고객22/.test($('docCustomer')?.textContent||''));await page.locator('#docClose').click();
+  await page.evaluate(()=>go('alerts'));await page.locator('#alertCenterBody .alert-open').first().click();await opened();assert(await page.locator('#page-alerts').isVisible());await page.evaluate(()=>go('dashboard'));assert(!(await box.isVisible()));
+  // A slow answer for a closed preview must not reopen or overwrite it.
+  await page.evaluate(()=>{const a=openLedgerPreview(__rows[1].id);const b=openLedgerPreview(__rows[22].id);return Promise.all([a,b])});await opened();await page.evaluate(()=>{const p=openLedgerPreview(__rows[1].id);closeLedgerPreview();return p});assert(!(await box.isVisible()));
   assert.equal(await page.evaluate(()=>__rpc.includes('jk_mark_maintenance_done')),false);assert.deepEqual(errors,[]);await page.close();
  }
- console.log('PASS: dashboard and alert-center rows open the exact ledger month/page/detail, filters reset, missing ledger stays, complete button separate, back navigation, escaping, desktop/mobile');
+ console.log('PASS: dashboard and alert-center alerts open a ledger preview in place, missing ledger, edit/documents from preview, outside click/Escape, stale responses, complete button separate, escaping, desktop/mobile');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});

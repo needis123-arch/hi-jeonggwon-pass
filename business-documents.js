@@ -78,8 +78,8 @@
   if(error)throw new Error('서류 목록을 불러오지 못했습니다. 로그인·권한을 확인하고 다시 열어 주세요.');
   if(!current(c))return;c.rows=data||[];renderList(c);
  }
- async function open(id){
-  init();close();el('docOwnerNote').hidden=readOnly();el('docStaffNote').hidden=!readOnly();el('docOwnerControls').hidden=readOnly();const ledger=state.ledger.find(r=>r.id===id);if(!ledger){toast('장부에서 고객을 다시 선택하세요.');return;}
+ async function open(id,row){
+  init();close();el('docOwnerNote').hidden=readOnly();el('docStaffNote').hidden=!readOnly();el('docOwnerControls').hidden=readOnly();const ledger=state.ledger.find(r=>r.id===id)||(row?.id===id?row:null);if(!ledger){toast('장부에서 고객을 다시 선택하세요.');return;}
   if(!crypto?.subtle){toast('서류 기능은 최신 브라우저의 보안 연결에서 이용해 주세요.');return;}
   lastFocus=document.activeElement;const c=ctx={ledger,rows:[],token:++serial,busy:false,ready:false};root.hidden=false;document.body.classList.add('doc-open');const app=document.querySelector('.app');if(app)app.inert=true;
   el('docCustomer').textContent=[ledger.customer_name_snapshot,formatPhone(ledger.customer_phone_snapshot),ledger.activation_date,ledger.vendor].filter(Boolean).join(' · ');

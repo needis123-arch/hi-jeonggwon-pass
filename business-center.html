@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="./business-consultations.css?v=3.52">
 <link rel="stylesheet" href="./business-finance.css?v=3.52">
 <link rel="stylesheet" href="./business-navigation.css?v=3.52">
-<title>정권통신 Business Center V3.65</title>
+<title>정권통신 Business Center V3.66</title>
 <style>
 :root{
  --bg:#f4f6f8;--panel:#fff;--line:#e1e6ed;--text:#111318;--muted:#6c7788;
@@ -101,6 +101,8 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}
 .alert-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
 .alert-sum{border:1px solid var(--line);background:#fbfcfd;border-radius:13px;padding:12px}
 .alert-sum span{display:block;font-size:9px;color:var(--muted)}.alert-sum b{display:block;font-size:16px;margin-top:5px}
+.alert-item[data-alert-ledger]{cursor:pointer}.alert-item[data-alert-ledger]:hover{border-color:#b9c3d1;background:#fafbfd}.alert-open{appearance:none;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer}.alert-open:focus-visible{outline:3px solid #315efb;outline-offset:3px;border-radius:4px}.alert-open small{color:#5d6a7e;font-weight:600;white-space:nowrap}
+.ledger-target{scroll-margin-top:130px}.ledger-target>td,.ledger-record.ledger-target{background:#f3ffd9!important}
 .alert-list{display:grid;gap:8px}.alert-item{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:1px solid #e6eaf0;border-radius:13px;padding:11px 12px;background:#fff}
 .alert-dot{width:10px;height:10px;border-radius:50%;background:#98a2b2}.alert-item.warning .alert-dot{background:#f0a22e}.alert-item.critical .alert-dot{background:#df3f50}
 .alert-title{font-size:11px;font-weight:900}.alert-detail{font-size:9px;color:var(--muted);margin-top:3px}
@@ -182,7 +184,7 @@ body[data-access="staff"][data-staff-approved="false"] .topbar .actions{display:
 <body data-access="locked">
 <div class="app">
 <aside class="sidebar">
- <div class="brand"><div class="brandmark">J</div><div><b>정권통신</b><small>BUSINESS CENTER V3.65</small></div></div>
+ <div class="brand"><div class="brandmark">J</div><div><b>정권통신</b><small>BUSINESS CENTER V3.66</small></div></div>
  <div class="nav">
   <button class="active" data-page="dashboard">종합 대시보드</button>
   <button data-page="alerts">알림센터 <span id="alertCenterBadge" style="display:none;margin-left:6px;background:#df3f50;color:#fff;border-radius:99px;padding:2px 6px;font-size:9px">0</span></button>
@@ -869,7 +871,7 @@ function renderAlertCenter(){
         : '<button class="btn" data-center-action="external" data-ledger="'+esc(r.ledger_id||'')+'" data-type="'+esc(r.alert_type)+'" data-due="'+esc(r.due_date)+'">외부발송 완료</button>';
       act='<div style="display:flex;gap:6px;flex-wrap:wrap">'+sendBtn+'<button class="btn primary" data-center-action="complete" data-ledger="'+esc(r.ledger_id||'')+'" data-type="'+esc(r.alert_type)+'">처리완료</button></div>';
     }
-    return '<tr><td>'+sev+'</td><td><span class="alert-type">'+esc(alertTypeLabel(r.alert_type))+'</span></td><td><b>'+esc(r.customer_name||'-')+'</b></td><td>'+esc(formatPhone(r.customer_phone)||'-')+'</td><td>'+esc(r.due_date)+'</td><td class="'+(r.severity==='critical'?'alert-critical':'alert-warning')+'"><b>'+dday+'</b></td><td>'+esc(r.detail||r.title)+'</td><td>'+ns+(Number(r.notification_failed_count||0)>0?'<br><small style="color:#b92e3d">실패 '+r.notification_failed_count+'건</small>':'')+'</td><td>'+act+'</td></tr>';
+    return '<tr><td>'+sev+'</td><td><span class="alert-type">'+esc(alertTypeLabel(r.alert_type))+'</span></td><td>'+(r.ledger_id?'<button type="button" class="alert-open" data-alert-ledger="'+esc(r.ledger_id)+'"><b>'+esc(r.customer_name||'-')+'</b><br><small>장부 보기 ›</small></button>':'<b>'+esc(r.customer_name||'-')+'</b>')+'</td><td>'+esc(formatPhone(r.customer_phone)||'-')+'</td><td>'+esc(r.due_date)+'</td><td class="'+(r.severity==='critical'?'alert-critical':'alert-warning')+'"><b>'+dday+'</b></td><td>'+esc(r.detail||r.title)+'</td><td>'+ns+(Number(r.notification_failed_count||0)>0?'<br><small style="color:#b92e3d">실패 '+r.notification_failed_count+'건</small>':'')+'</td><td>'+act+'</td></tr>';
   }).join('')||'<tr><td colspan="9" class="empty">현재 처리할 알림이 없습니다.</td></tr>';
   body.querySelectorAll('[data-center-action="payback"]').forEach(function(b){b.onclick=function(){go('payback')}});
   body.querySelectorAll('[data-center-action="complete"]').forEach(function(b){b.onclick=function(){completeCenterAlert(b.dataset.ledger,b.dataset.type)}});
@@ -944,8 +946,33 @@ function renderAlertRow(a){
   else if(a.alert_type==='USED_DEVICE_RETURN') action=`<button class="btn" onclick="go('used')">반납 확인</button>`;
   else if(a.alert_type==='AFFILIATE_CARD') action=`<button class="btn" onclick="go('affiliate')">카드 확인</button>`;
   else action=`<button class="btn primary" onclick="markMaintenanceDone('${a.ledger_id}','${a.alert_type}')">처리완료</button>`;
-  return `<div class="alert-item ${esc(a.severity)}"><span class="alert-dot"></span><div><div class="alert-title">${esc(a.title)}</div><div class="alert-detail">${esc(a.detail)} · 기준일 ${esc(a.due_date)}</div></div><div class="alert-actions">${action}</div></div>`;
+  const title=a.ledger_id?`<button type="button" class="alert-open">${esc(a.title)} <small>장부 보기 ›</small></button>`:esc(a.title);
+  return `<div class="alert-item ${esc(a.severity)}"${a.ledger_id?` data-alert-ledger="${esc(a.ledger_id)}"`:''}><span class="alert-dot"></span><div><div class="alert-title">${title}</div><div class="alert-detail">${esc(a.detail)} · 기준일 ${esc(a.due_date)}</div></div><div class="alert-actions">${action}</div></div>`;
 }
+let alertLedgerRequest=0;
+async function openAlertLedger(id){
+  const request=++alertLedgerRequest;
+  const {data,error}=await sb.from('jk_sales_ledger').select('activation_date').eq('id',id).maybeSingle();
+  if(request!==alertLedgerRequest)return;
+  if(error){toast('장부를 불러오지 못했습니다. 다시 눌러 주세요.');return}
+  if(!data?.activation_date){toast('연결된 장부를 찾지 못했습니다.');return}
+  $('ledgerMonth').value=String(data.activation_date).slice(0,7);
+  for(const f of ['ledgerVendorFilter','ledgerStaffFilter','ledgerDealFilter'])$(f).value='all';
+  $('ledgerSearch').value='';
+  go('ledger',{instant:true});await loadLedger();
+  if(request!==alertLedgerRequest||!$('page-ledger').classList.contains('active'))return;
+  const index=ledgerFilteredRows().findIndex(r=>r.id===id);
+  if(index<0){toast('장부를 불러오지 못했습니다. 다시 눌러 주세요.');return}
+  ledgerPage=Math.floor(index/Number($('ledgerPageSize').value||10))+1;renderLedger(true);
+  const detail=$('ledger-detail-'+id),row=detail.previousElementSibling,card=[...$('ledgerMobile').children].find(x=>x.dataset.ledgerId===id);
+  toggleLedgerDetails(id,row.querySelector('[aria-controls]'));card.querySelector('details').open=true;
+  for(const x of [row,card])x.classList.add('ledger-target');
+  (row.offsetParent?row:card).scrollIntoView({block:'start'});
+}
+document.addEventListener('click',e=>{
+  const row=e.target.closest('[data-alert-ledger]');
+  if(row&&!e.target.closest('.alert-actions'))openAlertLedger(row.dataset.alertLedger);
+});
 async function markMaintenanceDone(ledgerId,eventType){
   if(!confirm('이 항목을 처리완료로 표시할까요?'))return;
   const {error}=await sb.rpc('jk_mark_maintenance_done',{p_ledger_id:ledgerId,p_event_type:eventType});
@@ -1077,7 +1104,7 @@ function renderLedger(keepPage=false){
  const size=Number($('ledgerPageSize')?.value||10),pages=Math.max(1,Math.ceil(rows.length/size));ledgerPage=Math.max(1,Math.min(ledgerPage,pages));
  const visible=rows.slice((ledgerPage-1)*size,ledgerPage*size);
  $('ledgerBody').innerHTML=visible.map(r=>`<tr><td>${esc(r.activation_date)}</td><td><b>${esc(r.customer_name_snapshot)}</b><small>${esc(formatPhone(r.customer_phone_snapshot))}</small></td><td>${esc(r.model_name||'-')}<small>${esc(dealLabel(r))}</small></td><td>${esc(r.vendor||'-')}<small>${esc(state.staff.find(s=>s.id===r.salesperson_id)?.name||'-')}</small></td><td>${receiptSummary(r)}</td><td><b>${won(r.final_margin)}</b></td><td><button class="btn" aria-expanded="false" aria-controls="ledger-detail-${r.id}" onclick="toggleLedgerDetails('${r.id}',this)">상세</button></td></tr><tr class="ledger-detail-row" id="ledger-detail-${r.id}" hidden><td colspan="7">${ledgerDetails(r)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">조건에 맞는 장부 데이터가 없습니다.</td></tr>';
- $('ledgerMobile').innerHTML=visible.map(r=>`<article class="ledger-record"><div class="ledger-record-head"><div><b>${esc(r.customer_name_snapshot)}</b><small>${esc(formatPhone(r.customer_phone_snapshot))}</small></div><div><b>${won(r.final_margin)}</b><small>${esc(r.activation_date)}</small></div></div><div class="ledger-record-meta">${esc(r.model_name||'-')} · ${esc(dealLabel(r))}<br>${esc(r.vendor||'-')} · ${esc(state.staff.find(s=>s.id===r.salesperson_id)?.name||'-')}<br>${receiptSummary(r)}</div><details><summary>${jkStaffAccess.readOnly?'세부항목 / 서류 보기':'세부항목 / 수정'}</summary>${ledgerDetails(r)}</details></article>`).join('')||'<div class="empty">조건에 맞는 장부 데이터가 없습니다.</div>';
+ $('ledgerMobile').innerHTML=visible.map(r=>`<article class="ledger-record" data-ledger-id="${r.id}"><div class="ledger-record-head"><div><b>${esc(r.customer_name_snapshot)}</b><small>${esc(formatPhone(r.customer_phone_snapshot))}</small></div><div><b>${won(r.final_margin)}</b><small>${esc(r.activation_date)}</small></div></div><div class="ledger-record-meta">${esc(r.model_name||'-')} · ${esc(dealLabel(r))}<br>${esc(r.vendor||'-')} · ${esc(state.staff.find(s=>s.id===r.salesperson_id)?.name||'-')}<br>${receiptSummary(r)}</div><details><summary>${jkStaffAccess.readOnly?'세부항목 / 서류 보기':'세부항목 / 수정'}</summary>${ledgerDetails(r)}</details></article>`).join('')||'<div class="empty">조건에 맞는 장부 데이터가 없습니다.</div>';
  $('ledgerPageText').textContent=ledgerPage+' / '+pages+'쪽 · '+rows.length+'건';$('ledgerPrev').disabled=ledgerPage<=1;$('ledgerNext').disabled=ledgerPage>=pages;
 
  const u=rows.filter(r=>r.deal_type==='휴대폰').length,us=rows.filter(r=>r.deal_type==='유심단독').length,d=rows.filter(r=>r.deal_type==='동판').length,re=rows.filter(r=>r.deal_type==='약갱').length,bu=rows.filter(r=>r.deal_type==='번들').length,m=rows.reduce((a,r)=>a+Number(r.final_margin||0),0);
